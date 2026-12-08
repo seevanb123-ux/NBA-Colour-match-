@@ -37,7 +37,8 @@
   .colour-name { font-size: 17px; color: var(--accent); font-weight: 600; }
   .prompt-row { display: flex; align-items: center; gap: 14px; }
   .prompt-row > div:first-child { flex: 1; min-width: 0; }
-  .logo { width: 96px; height: 96px; object-fit: contain; flex-shrink: 0; transition: filter .4s; }
+  .logo { width: 104px; height: 104px; object-fit: contain; flex-shrink: 0; transition: filter .4s;
+    background: #fff; border-radius: 16px; padding: 8px; }
   .logo.mono { filter: grayscale(1) contrast(.85); }
   .swatches { display: grid; grid-template-columns: 1fr; gap: 10px; }
   .swatches.revealed { grid-template-columns: 1fr 1fr; }
@@ -202,13 +203,13 @@ const TEAMS = [
   ["Brooklyn Nets", [["Black", "#000000"]]],
   ["Charlotte Hornets", [["Purple", "#1D1160"], ["Teal", "#00788C"]]],
   ["Chicago Bulls", [["Red", "#CE1141"]]],
-  ["Cleveland Cavaliers", [["Wine", "#860038"], ["Gold", "#FDBB30"], ["Navy", "#041E42"]]],
+  ["Cleveland Cavaliers", [["Wine", "#72253D"], ["Gold", "#B4975A"]]],
   ["Dallas Mavericks", [["Royal Blue", "#00538C"], ["Navy", "#002B5E"]]],
   ["Denver Nuggets", [["Midnight Blue", "#0E2240"], ["Sunshine Yellow", "#FEC524"], ["Flatirons Red", "#8B2131"]]],
   ["Detroit Pistons", [["Red", "#C8102E"], ["Royal Blue", "#1D428A"], ["Grey", "#B5B3B3"]]],
   ["Golden State Warriors", [["Royal Blue", "#1D428A"], ["Gold", "#FFC72C"]]],
   ["Houston Rockets", [["Red", "#CE1141"]]],
-  ["Indiana Pacers", [["Navy", "#002D62"], ["Gold", "#FDBB30"]]],
+  ["Indiana Pacers", [["Navy", "#002D62"], ["Gold", "#FDBB30"], ["Silver", "#BEC0C2"]]],
   ["Los Angeles Clippers", [["Navy", "#0A2240"], ["Red", "#CE0E2D"], ["Blue", "#3A8DDE"]]],
   ["Los Angeles Lakers", [["Purple", "#31006F"], ["Gold", "#FDB927"]]],
   ["Memphis Grizzlies", [["Beale Street Blue", "#5D76A9"], ["Navy", "#12173F"], ["Gold", "#F5B112"]]],
@@ -216,15 +217,15 @@ const TEAMS = [
   ["Milwaukee Bucks", [["Green", "#00471B"], ["Cream", "#EEE1C6"]]],
   ["Minnesota Timberwolves", [["Midnight Blue", "#0C2340"], ["Lake Blue", "#236192"], ["Aurora Green", "#78BE20"]]],
   ["New Orleans Pelicans", [["Navy", "#0C2340"], ["Red", "#C8102E"], ["Gold", "#85714D"]]],
-  ["New York Knicks", [["Blue", "#006BB6"], ["Orange", "#F58426"]]],
+  ["New York Knicks", [["Blue", "#1D428A"], ["Orange", "#F58426"], ["Grey", "#9EA2A2"]]],
   ["Oklahoma City Thunder", [["Thunder Blue", "#007AC1"], ["Sunset", "#EF3B24"], ["Navy", "#002D62"]]],
-  ["Orlando Magic", [["Blue", "#0077C0"]]],
+  ["Orlando Magic", [["Blue", "#0050B5"], ["Black", "#061922"]]],
   ["Philadelphia 76ers", [["Blue", "#1D428A"], ["Red", "#C8102E"]]],
   ["Phoenix Suns", [["Purple", "#1D1160"], ["Orange", "#E56020"]]],
   ["Portland Trail Blazers", [["Red", "#E03A3E"]]],
   ["Sacramento Kings", [["Purple", "#5A2D81"], ["Grey", "#63727A"]]],
   ["San Antonio Spurs", [["Silver", "#C4CED4"]]],
-  ["Toronto Raptors", [["Red", "#CE1141"]]],
+  ["Toronto Raptors", [["Red", "#BD1B21"], ["Black", "#000000"]]],
   ["Utah Jazz", [["Mountain Purple", "#5B2B82"], ["Sky Blue", "#6CAEDF"]]],
   ["Washington Wizards", [["Navy", "#002B5C"], ["Red", "#E31837"]]],
 ];
@@ -238,6 +239,14 @@ const LOGOS = {
   "Atlanta Hawks": "logos/hawks.webp",
   "Detroit Pistons": "logos/pistons.webp",
   "Philadelphia 76ers": "logos/76ers.webp",
+  "Charlotte Hornets": "logos/hornets.webp",
+  "Brooklyn Nets": "logos/nets.webp",
+  "Chicago Bulls": "logos/bulls.webp",
+  "Indiana Pacers": "logos/pacers.webp",
+  "Toronto Raptors": "logos/raptors.webp",
+  "Cleveland Cavaliers": "logos/cavaliers.webp",
+  "New York Knicks": "logos/knicks.webp",
+  "Orlando Magic": "logos/magic.webp",
 };
 
 // ---------- colour maths (CIEDE2000) ----------
