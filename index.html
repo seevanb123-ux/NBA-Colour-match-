@@ -40,13 +40,16 @@
   .colour-name { font-size: 17px; color: var(--accent); font-weight: 600; }
   .prompt-row { display: flex; align-items: center; gap: 14px; }
   .prompt-row > div:first-child { flex: 1; min-width: 0; }
-  .logo { width: 104px; height: 104px; object-fit: contain; flex-shrink: 0; transition: filter .4s;
-    background: #fff; border-radius: 16px; padding: 8px; }
-  .logo.mono { filter: grayscale(1) contrast(.85); }
   .swatches { display: grid; grid-template-columns: 1fr; gap: 10px; }
   .swatches.revealed { grid-template-columns: 1fr 1fr; }
-  .swatch { height: 150px; border-radius: 14px; border: 1px solid var(--line); position: relative; overflow: hidden;
-    transition: background-color .05s; }
+  .swatch { height: 240px; border-radius: 14px; border: 1px solid var(--line); position: relative; overflow: hidden;
+    background: #fff; display: flex; align-items: center; justify-content: center; padding: 14px 14px 40px; }
+  .swatches.revealed .swatch { height: 190px; padding: 10px 10px 38px; }
+  .swatch canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
+  .swatch .label { position: absolute; right: 8px; top: 8px; font-size: 11px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; color: #555; }
+  .chip { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 6px; vertical-align: -1px;
+    border: 1px solid rgba(255,255,255,.6); }
   .swatch .tag { position: absolute; left: 8px; bottom: 8px; font-size: 12px; font-weight: 600;
     background: rgba(0,0,0,.55); color: #fff; padding: 4px 8px; border-radius: 8px; font-variant-numeric: tabular-nums; }
   .slider-row { display: grid; grid-template-columns: 22px 1fr 58px; align-items: center; gap: 10px; margin: 14px 0; }
@@ -98,7 +101,7 @@
   <section id="startScreen">
     <div class="card">
       <div class="prompt-label">How it works</div>
-      <p class="muted">You get a team and one of its logo colours. Mix it from memory with the red, green and blue sliders, then submit to see how close you were. The team logo stays black and white until you submit.</p>
+      <p class="muted">You get a team and one of its logo colours. Mix it from memory with the red, green and blue sliders, then submit to see how close you were. The logo repaints that colour with your mix as you slide.</p>
       <div class="settings">
         <div class="opt">Rounds
           <select id="roundsSel">
@@ -110,9 +113,6 @@
         </div>
         <div class="opt">Include secondary colours
           <label class="switch"><input type="checkbox" id="secondaryChk" checked><span></span></label>
-        </div>
-        <div class="opt">Show logo in colour while guessing
-          <label class="switch"><input type="checkbox" id="colourLogoChk"><span></span></label>
         </div>
         <div class="opt">Show my hex code
           <label class="switch"><input type="checkbox" id="hexChk" checked><span></span></label>
@@ -140,14 +140,13 @@
           <div class="team" id="teamName">–</div>
           <div class="colour-name" id="colourName">–</div>
         </div>
-        <img class="logo hidden" id="teamLogo" alt="">
       </div>
     </div>
 
     <div class="card">
       <div class="swatches" id="swatches">
-        <div class="swatch" id="userSwatch"><div class="tag" id="userTag">You</div></div>
-        <div class="swatch hidden" id="targetSwatch"><div class="tag" id="targetTag">Actual</div></div>
+        <div class="swatch" id="userSwatch"><canvas id="userCanvas"></canvas><div class="label hidden" id="userLabel">You</div><div class="tag" id="userTag">You</div></div>
+        <div class="swatch hidden" id="targetSwatch"><canvas id="targetCanvas"></canvas><div class="label">Actual</div><div class="tag" id="targetTag">Actual</div></div>
       </div>
 
       <div id="sliders">
@@ -339,8 +338,9 @@ function paintSliders() {
   $("rRange").style.background = `linear-gradient(to right, rgb(0,${g},${b}), rgb(255,${g},${b}))`;
   $("gRange").style.background = `linear-gradient(to right, rgb(${r},0,${b}), rgb(${r},255,${b}))`;
   $("bRange").style.background = `linear-gradient(to right, rgb(${r},${g},0), rgb(${r},${g},255))`;
-  $("userSwatch").style.backgroundColor = `rgb(${r},${g},${b})`;
-  $("userTag").textContent = $("hexChk").checked || submitted ? rgbToHex([r,g,b]) : "You";
+  $("userTag").innerHTML = `<span class="chip" style="background:rgb(${r},${g},${b})"></span>` +
+    ($("hexChk").checked || submitted ? rgbToHex([r,g,b]) : "You");
+  queueLogoPaint();
 }
 channels.forEach(c => {
   $(c + "Range").addEventListener("input", e => { if (submitted) return; $(c + "Num").value = e.target.value; paintSliders(); });
@@ -351,6 +351,79 @@ channels.forEach(c => {
   });
   $(c + "Num").addEventListener("blur", e => { e.target.value = $(c + "Range").value; });
 });
+
+// ---------- live logo recolouring ----------
+// Pixels in the logo nearest to the target colour are shifted by (your colour − target colour),
+// so that part of the logo shows your mix while everything else keeps its real colours.
+const logoCache = {};
+function loadLogo(src) {
+  if (!logoCache[src]) logoCache[src] = new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
+      res(ctx.getImageData(0, 0, c.width, c.height));
+    };
+    img.onerror = rej; img.src = src;
+  });
+  return logoCache[src];
+}
+let logo = null; // { base, work, mask, target }
+let paintQueued = false;
+async function prepareLogo(item) {
+  logo = null;
+  const uc = $("userCanvas"), tc = $("targetCanvas");
+  uc.getContext("2d").clearRect(0, 0, uc.width, uc.height);
+  const base = await loadLogo(LOGOS[item.team]);
+  if (current !== item) return; // round changed while loading
+  const target = hexToRgb(item.hex);
+  const pal = TEAMS.find(([t]) => t === item.team)[1].map(([, h]) => hexToRgb(h));
+  const ti = pal.findIndex(c => c.join() === target.join());
+  [[255,255,255],[0,0,0]].forEach(x => { if (!pal.some(c => c.join() === x.join())) pal.push(x); });
+  const d = base.data, mask = [], weight = [], [tr, tg, tb] = target;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i+3] < 40) continue;
+    let best = -1, bd = Infinity;
+    for (let k = 0; k < pal.length; k++) {
+      const dr = d[i]-pal[k][0], dg = d[i+1]-pal[k][1], db = d[i+2]-pal[k][2], dist = dr*dr + dg*dg + db*db;
+      if (dist < bd) { bd = dist; best = k; }
+    }
+    if (best === ti && bd < 4900) { mask.push(i); weight.push(1); continue; }
+    // Anti-aliased edge between the target colour and another logo colour: blend by how much target it holds
+    let bw = 0, br = 900;
+    for (let k = 0; k < pal.length; k++) {
+      if (k === ti) continue;
+      const vx = pal[k][0]-tr, vy = pal[k][1]-tg, vz = pal[k][2]-tb, len = vx*vx + vy*vy + vz*vz;
+      if (!len) continue;
+      const px = d[i]-tr, py = d[i+1]-tg, pz = d[i+2]-tb;
+      const t = (px*vx + py*vy + pz*vz) / len;
+      if (t <= 0 || t >= 0.97) continue;
+      const ex = px - t*vx, ey = py - t*vy, ez = pz - t*vz, res = ex*ex + ey*ey + ez*ez;
+      if (res < br) { br = res; bw = 1 - t; }
+    }
+    if (bw > 0) { mask.push(i); weight.push(bw); }
+  }
+  for (const c of [uc, tc]) { c.width = base.width; c.height = base.height; }
+  tc.getContext("2d").putImageData(base, 0, 0);
+  const work = new ImageData(new Uint8ClampedArray(d), base.width, base.height);
+  logo = { base, work, mask: Int32Array.from(mask), weight: Float32Array.from(weight), target };
+  paintLogo();
+}
+function queueLogoPaint() {
+  if (paintQueued) return;
+  paintQueued = true;
+  requestAnimationFrame(() => { paintQueued = false; paintLogo(); });
+}
+function paintLogo() {
+  if (!logo) return;
+  const [r, g, b] = getGuess(), [tr, tg, tb] = logo.target;
+  const dr = r - tr, dg = g - tg, db = b - tb, src = logo.base.data, out = logo.work.data, m = logo.mask, w = logo.weight;
+  for (let j = 0; j < m.length; j++) {
+    const i = m[j], k = w[j];
+    out[i] = src[i] + dr*k; out[i+1] = src[i+1] + dg*k; out[i+2] = src[i+2] + db*k; // Uint8ClampedArray clamps
+  }
+  $("userCanvas").getContext("2d").putImageData(logo.work, 0, 0);
+}
 
 function show(id) { ["startScreen","gameScreen","endScreen"].forEach(s => $(s).classList.toggle("hidden", s !== id)); }
 
@@ -375,9 +448,8 @@ function nextRound() {
   $("progressBar").style.width = totalRounds ? ((round - 1) / totalRounds * 100) + "%" : "0%";
   $("teamName").textContent = current.team;
   $("colourName").textContent = current.name;
-  const logo = $("teamLogo"), src = LOGOS[current.team];
-  logo.classList.toggle("hidden", !src);
-  if (src) { logo.src = src; logo.alt = current.team + " logo"; logo.classList.toggle("mono", !$("colourLogoChk").checked); }
+  $("userLabel").classList.add("hidden");
+  prepareLogo(current);
   channels.forEach(c => { $(c + "Range").value = 128; $(c + "Num").value = 128; $(c + "Range").disabled = false; $(c + "Num").disabled = false; });
   $("targetSwatch").classList.add("hidden"); $("swatches").classList.remove("revealed");
   $("resultBox").classList.add("hidden");
@@ -394,9 +466,8 @@ function submit() {
   const guess = getGuess(), target = hexToRgb(current.hex), score = scoreFor(guess, target);
   history.push({ ...current, guess, score });
   channels.forEach(c => { $(c + "Range").disabled = true; $(c + "Num").disabled = true; });
-  $("teamLogo").classList.remove("mono");
-  $("targetSwatch").style.backgroundColor = current.hex;
-  $("targetTag").textContent = `${current.hex.toUpperCase()} · ${target.join(", ")}`;
+  $("userLabel").classList.remove("hidden");
+  $("targetTag").innerHTML = `<span class="chip" style="background:${current.hex}"></span>${current.hex.toUpperCase()}`;
   $("targetSwatch").classList.remove("hidden"); $("swatches").classList.add("revealed");
   $("scoreText").textContent = score.toFixed(1) + "%";
   $("scoreText").style.color = score >= 80 ? "var(--g)" : score >= 55 ? "var(--accent)" : "var(--r)";
