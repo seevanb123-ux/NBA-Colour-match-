@@ -35,6 +35,10 @@
   .prompt-label { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
   .team { font-size: 26px; font-weight: 800; margin: 6px 0 4px; line-height: 1.15; }
   .colour-name { font-size: 17px; color: var(--accent); font-weight: 600; }
+  .prompt-row { display: flex; align-items: center; gap: 14px; }
+  .prompt-row > div:first-child { flex: 1; min-width: 0; }
+  .logo { width: 96px; height: 96px; object-fit: contain; flex-shrink: 0; transition: filter .4s; }
+  .logo.mono { filter: grayscale(1) contrast(.85); }
   .swatches { display: grid; grid-template-columns: 1fr; gap: 10px; }
   .swatches.revealed { grid-template-columns: 1fr 1fr; }
   .swatch { height: 150px; border-radius: 14px; border: 1px solid var(--line); position: relative; overflow: hidden;
@@ -90,7 +94,7 @@
   <section id="startScreen">
     <div class="card">
       <div class="prompt-label">How it works</div>
-      <p class="muted">You get a team and one of its logo colours. Mix it from memory with the red, green and blue sliders, then submit to see how close you were.</p>
+      <p class="muted">You get a team and one of its logo colours. Mix it from memory with the red, green and blue sliders, then submit to see how close you were. Teams with a logo show it in black and white until you submit.</p>
       <div class="settings">
         <div class="opt">Rounds
           <select id="roundsSel">
@@ -102,6 +106,12 @@
         </div>
         <div class="opt">Include secondary colours
           <label class="switch"><input type="checkbox" id="secondaryChk" checked><span></span></label>
+        </div>
+        <div class="opt">Logo teams only
+          <label class="switch"><input type="checkbox" id="logoOnlyChk"><span></span></label>
+        </div>
+        <div class="opt">Show logo in colour while guessing
+          <label class="switch"><input type="checkbox" id="colourLogoChk"><span></span></label>
         </div>
         <div class="opt">Show my hex code
           <label class="switch"><input type="checkbox" id="hexChk" checked><span></span></label>
@@ -123,9 +133,14 @@
   <section id="gameScreen" class="hidden">
     <div class="progress"><div id="progressBar"></div></div>
     <div class="card">
-      <div class="prompt-label" id="roundLabel">Round 1</div>
-      <div class="team" id="teamName">–</div>
-      <div class="colour-name" id="colourName">–</div>
+      <div class="prompt-row">
+        <div>
+          <div class="prompt-label" id="roundLabel">Round 1</div>
+          <div class="team" id="teamName">–</div>
+          <div class="colour-name" id="colourName">–</div>
+        </div>
+        <img class="logo hidden" id="teamLogo" alt="">
+      </div>
     </div>
 
     <div class="card">
@@ -194,8 +209,8 @@ const TEAMS = [
   ["Golden State Warriors", [["Royal Blue", "#1D428A"], ["Gold", "#FFC72C"]]],
   ["Houston Rockets", [["Red", "#CE1141"]]],
   ["Indiana Pacers", [["Navy", "#002D62"], ["Gold", "#FDBB30"]]],
-  ["LA Clippers", [["Red", "#C8102E"], ["Blue", "#1D428A"]]],
-  ["Los Angeles Lakers", [["Purple", "#552583"], ["Gold", "#FDB927"]]],
+  ["Los Angeles Clippers", [["Navy", "#0A2240"], ["Red", "#CE0E2D"], ["Blue", "#3A8DDE"]]],
+  ["Los Angeles Lakers", [["Purple", "#31006F"], ["Gold", "#FDB927"]]],
   ["Memphis Grizzlies", [["Beale Street Blue", "#5D76A9"], ["Navy", "#12173F"], ["Gold", "#F5B112"]]],
   ["Miami Heat", [["Red", "#98002E"], ["Yellow", "#F9A01B"]]],
   ["Milwaukee Bucks", [["Green", "#00471B"], ["Cream", "#EEE1C6"]]],
@@ -213,6 +228,13 @@ const TEAMS = [
   ["Utah Jazz", [["Mountain Purple", "#5B2B82"], ["Sky Blue", "#6CAEDF"]]],
   ["Washington Wizards", [["Navy", "#002B5C"], ["Red", "#E31837"]]],
 ];
+
+// Logo images in /logos. Colours for these teams are sampled straight from the logo files.
+const LOGOS = {
+  "Milwaukee Bucks": "logos/bucks.webp",
+  "Los Angeles Lakers": "logos/lakers.webp",
+  "Los Angeles Clippers": "logos/clippers.webp",
+};
 
 // ---------- colour maths (CIEDE2000) ----------
 const hexToRgb = h => [1,3,5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -277,7 +299,8 @@ let deck = [], round = 0, totalRounds = 10, history = [], current = null, submit
 function buildDeck() {
   const useSecondary = $("secondaryChk").checked;
   const items = [];
-  TEAMS.forEach(([team, cols]) => (useSecondary ? cols : cols.slice(0,1)).forEach(([name, hex]) => items.push({ team, name, hex })));
+  const logoOnly = $("logoOnlyChk").checked;
+  TEAMS.filter(([team]) => !logoOnly || LOGOS[team]).forEach(([team, cols]) => (useSecondary ? cols : cols.slice(0,1)).forEach(([name, hex]) => items.push({ team, name, hex })));
   for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
   return items;
 }
@@ -325,6 +348,9 @@ function nextRound() {
   $("progressBar").style.width = totalRounds ? ((round - 1) / totalRounds * 100) + "%" : "0%";
   $("teamName").textContent = current.team;
   $("colourName").textContent = current.name;
+  const logo = $("teamLogo"), src = LOGOS[current.team];
+  logo.classList.toggle("hidden", !src);
+  if (src) { logo.src = src; logo.alt = current.team + " logo"; logo.classList.toggle("mono", !$("colourLogoChk").checked); }
   channels.forEach(c => { $(c + "Range").value = 128; $(c + "Num").value = 128; $(c + "Range").disabled = false; $(c + "Num").disabled = false; });
   $("targetSwatch").classList.add("hidden"); $("swatches").classList.remove("revealed");
   $("resultBox").classList.add("hidden");
@@ -341,6 +367,7 @@ function submit() {
   const guess = getGuess(), target = hexToRgb(current.hex), score = scoreFor(guess, target);
   history.push({ ...current, guess, score });
   channels.forEach(c => { $(c + "Range").disabled = true; $(c + "Num").disabled = true; });
+  $("teamLogo").classList.remove("mono");
   $("targetSwatch").style.backgroundColor = current.hex;
   $("targetTag").textContent = `${current.hex.toUpperCase()} · ${target.join(", ")}`;
   $("targetSwatch").classList.remove("hidden"); $("swatches").classList.add("revealed");
@@ -366,7 +393,7 @@ function endGame() {
   $("finalScore").textContent = a.toFixed(1) + "%";
   $("finalVerdict").textContent = `${history.length} round${history.length === 1 ? "" : "s"} · ${verdict(a)}`;
   $("historyList").innerHTML = history.map(h => `
-    <li><span>${h.team}<br><span class="muted">${h.name}</span></span>
+    <li><span>${LOGOS[h.team] ? `<img src="${LOGOS[h.team]}" alt="" style="height:18px;vertical-align:-4px;margin-right:6px">` : ""}${h.team}<br><span class="muted">${h.name}</span></span>
       <span class="dot" style="background:rgb(${h.guess.join(",")})"></span>
       <span class="dot" style="background:${h.hex}"></span>
       <span class="pct">${h.score.toFixed(0)}%</span></li>`).join("");
@@ -381,6 +408,7 @@ $("againBtn").onclick = startGame;
 $("homeBtn").onclick = () => { show("startScreen"); refreshHome(); };
 $("hexChk").onchange = paintSliders;
 
+Object.values(LOGOS).forEach(src => { new Image().src = src; });
 refreshHome();
 paintSliders();
 </script>
