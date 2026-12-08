@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Colour Match">
+<meta name="theme-color" content="#0b0b0f">
+<title>NBA Colour Match</title>
+<style>
+  :root {
+    --bg: #0b0b0f;
+    --card: #16161d;
+    --line: #2a2a35;
+    --text: #f2f2f5;
+    --muted: #8b8b99;
+    --accent: #ff7a1a;
+    --r: #ff4d4d;
+    --g: #3ddc84;
+    --b: #4d8dff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  body { min-height: 100dvh; padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .5px; }
+  h1 span { color: var(--accent); }
+  .pill { font-size: 13px; color: var(--muted); background: var(--card); border: 1px solid var(--line);
+    padding: 6px 10px; border-radius: 999px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-bottom: 14px; }
+  .prompt-label { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
+  .team { font-size: 26px; font-weight: 800; margin: 6px 0 4px; line-height: 1.15; }
+  .colour-name { font-size: 17px; color: var(--accent); font-weight: 600; }
+  .swatches { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .swatches.revealed { grid-template-columns: 1fr 1fr; }
+  .swatch { height: 150px; border-radius: 14px; border: 1px solid var(--line); position: relative; overflow: hidden;
+    transition: background-color .05s; }
+  .swatch .tag { position: absolute; left: 8px; bottom: 8px; font-size: 12px; font-weight: 600;
+    background: rgba(0,0,0,.55); color: #fff; padding: 4px 8px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+  .slider-row { display: grid; grid-template-columns: 22px 1fr 58px; align-items: center; gap: 10px; margin: 14px 0; }
+  .slider-row label { font-weight: 800; font-size: 16px; }
+  .slider-row input[type=number] { width: 58px; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 4px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 14px; border-radius: 999px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%;
+    background: #fff; border: 3px solid #000; box-shadow: 0 1px 4px rgba(0,0,0,.6); cursor: pointer; }
+  input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid #000; cursor: pointer; }
+  button { width: 100%; border: 0; border-radius: 14px; padding: 16px; font-size: 17px; font-weight: 700; cursor: pointer; }
+  .primary { background: var(--accent); color: #111; }
+  .primary:active { filter: brightness(.9); }
+  .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); margin-top: 10px; }
+  .result { text-align: center; }
+  .score { font-size: 56px; font-weight: 900; font-variant-numeric: tabular-nums; margin: 4px 0; }
+  .verdict { color: var(--muted); margin-bottom: 4px; }
+  .hidden { display: none !important; }
+  .settings { display: flex; flex-direction: column; gap: 12px; }
+  .opt { display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+  .opt select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 15px; }
+  .switch { position: relative; width: 50px; height: 30px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: var(--line); border-radius: 999px; transition: .2s; }
+  .switch span::before { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::before { transform: translateX(20px); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+  .stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .stat small { color: var(--muted); font-size: 12px; }
+  .history { list-style: none; padding: 0; margin: 0; }
+  .history li { display: grid; grid-template-columns: 1fr 28px 28px 56px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .history li:last-child { border-bottom: 0; }
+  .dot { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); }
+  .history .pct { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
+  .progress { height: 6px; background: var(--line); border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+  .progress div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>NBA <span>Colour Match</span></h1>
+    <div class="pill" id="roundPill">Best: –</div>
+  </header>
+
+  <!-- START SCREEN -->
+  <section id="startScreen">
+    <div class="card">
+      <div class="prompt-label">How it works</div>
+      <p class="muted">You get a team and one of its logo colours. Mix it from memory with the red, green and blue sliders, then submit to see how close you were.</p>
+      <div class="settings">
+        <div class="opt">Rounds
+          <select id="roundsSel">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="0">Endless</option>
+          </select>
+        </div>
+        <div class="opt">Include secondary colours
+          <label class="switch"><input type="checkbox" id="secondaryChk" checked><span></span></label>
+        </div>
+        <div class="opt">Show my hex code
+          <label class="switch"><input type="checkbox" id="hexChk" checked><span></span></label>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="prompt-label" style="margin-bottom:10px">Your record</div>
+      <div class="stats">
+        <div class="stat"><b id="sGames">0</b><small>Games</small></div>
+        <div class="stat"><b id="sBest">–</b><small>Best game</small></div>
+        <div class="stat"><b id="sPerfect">0</b><small>95%+ rounds</small></div>
+      </div>
+    </div>
+    <button class="primary" id="startBtn">Start</button>
+  </section>
+
+  <!-- GAME SCREEN -->
+  <section id="gameScreen" class="hidden">
+    <div class="progress"><div id="progressBar"></div></div>
+    <div class="card">
+      <div class="prompt-label" id="roundLabel">Round 1</div>
+      <div class="team" id="teamName">–</div>
+      <div class="colour-name" id="colourName">–</div>
+    </div>
+
+    <div class="card">
+      <div class="swatches" id="swatches">
+        <div class="swatch" id="userSwatch"><div class="tag" id="userTag">You</div></div>
+        <div class="swatch hidden" id="targetSwatch"><div class="tag" id="targetTag">Actual</div></div>
+      </div>
+
+      <div id="sliders">
+        <div class="slider-row">
+          <label style="color:var(--r)">R</label>
+          <input type="range" min="0" max="255" value="128" id="rRange">
+          <input type="number" min="0" max="255" value="128" id="rNum" inputmode="numeric">
+        </div>
+        <div class="slider-row">
+          <label style="color:var(--g)">G</label>
+          <input type="range" min="0" max="255" value="128" id="gRange">
+          <input type="number" min="0" max="255" value="128" id="gNum" inputmode="numeric">
+        </div>
+        <div class="slider-row">
+          <label style="color:var(--b)">B</label>
+          <input type="range" min="0" max="255" value="128" id="bRange">
+          <input type="number" min="0" max="255" value="128" id="bNum" inputmode="numeric">
+        </div>
+      </div>
+
+      <div id="resultBox" class="result hidden">
+        <div class="score" id="scoreText">0%</div>
+        <div class="verdict" id="verdictText"></div>
+      </div>
+    </div>
+
+    <button class="primary" id="submitBtn">Submit</button>
+    <button class="primary hidden" id="nextBtn">Next</button>
+    <button class="ghost" id="quitBtn">End game</button>
+  </section>
+
+  <!-- END SCREEN -->
+  <section id="endScreen" class="hidden">
+    <div class="card result">
+      <div class="prompt-label">Game average</div>
+      <div class="score" id="finalScore">0%</div>
+      <div class="verdict" id="finalVerdict"></div>
+    </div>
+    <div class="card">
+      <div class="prompt-label" style="margin-bottom:6px">Rounds (you / actual)</div>
+      <ul class="history" id="historyList"></ul>
+    </div>
+    <button class="primary" id="againBtn">Play again</button>
+    <button class="ghost" id="homeBtn">Home</button>
+  </section>
+</div>
+
+<script>
+// Team logo colours (official team palette hex codes). First colour of each team = primary.
+const TEAMS = [
+  ["Atlanta Hawks", [["Red", "#E03A3E"], ["Volt Green", "#C1D32F"]]],
+  ["Boston Celtics", [["Green", "#007A33"], ["Gold", "#BA9653"]]],
+  ["Brooklyn Nets", [["Black", "#000000"]]],
+  ["Charlotte Hornets", [["Purple", "#1D1160"], ["Teal", "#00788C"]]],
+  ["Chicago Bulls", [["Red", "#CE1141"]]],
+  ["Cleveland Cavaliers", [["Wine", "#860038"], ["Gold", "#FDBB30"], ["Navy", "#041E42"]]],
+  ["Dallas Mavericks", [["Royal Blue", "#00538C"], ["Navy", "#002B5E"]]],
+  ["Denver Nuggets", [["Midnight Blue", "#0E2240"], ["Sunshine Yellow", "#FEC524"], ["Flatirons Red", "#8B2131"]]],
+  ["Detroit Pistons", [["Red", "#C8102E"], ["Royal Blue", "#1D42BA"]]],
+  ["Golden State Warriors", [["Royal Blue", "#1D428A"], ["Gold", "#FFC72C"]]],
+  ["Houston Rockets", [["Red", "#CE1141"]]],
+  ["Indiana Pacers", [["Navy", "#002D62"], ["Gold", "#FDBB30"]]],
+  ["LA Clippers", [["Red", "#C8102E"], ["Blue", "#1D428A"]]],
+  ["Los Angeles Lakers", [["Purple", "#552583"], ["Gold", "#FDB927"]]],
+  ["Memphis Grizzlies", [["Beale Street Blue", "#5D76A9"], ["Navy", "#12173F"], ["Gold", "#F5B112"]]],
+  ["Miami Heat", [["Red", "#98002E"], ["Yellow", "#F9A01B"]]],
+  ["Milwaukee Bucks", [["Green", "#00471B"], ["Cream", "#EEE1C6"]]],
+  ["Minnesota Timberwolves", [["Midnight Blue", "#0C2340"], ["Lake Blue", "#236192"], ["Aurora Green", "#78BE20"]]],
+  ["New Orleans Pelicans", [["Navy", "#0C2340"], ["Red", "#C8102E"], ["Gold", "#85714D"]]],
+  ["New York Knicks", [["Blue", "#006BB6"], ["Orange", "#F58426"]]],
+  ["Oklahoma City Thunder", [["Thunder Blue", "#007AC1"], ["Sunset", "#EF3B24"], ["Navy", "#002D62"]]],
+  ["Orlando Magic", [["Blue", "#0077C0"]]],
+  ["Philadelphia 76ers", [["Blue", "#006BB6"], ["Red", "#ED174C"]]],
+  ["Phoenix Suns", [["Purple", "#1D1160"], ["Orange", "#E56020"]]],
+  ["Portland Trail Blazers", [["Red", "#E03A3E"]]],
+  ["Sacramento Kings", [["Purple", "#5A2D81"], ["Grey", "#63727A"]]],
+  ["San Antonio Spurs", [["Silver", "#C4CED4"]]],
+  ["Toronto Raptors", [["Red", "#CE1141"]]],
+  ["Utah Jazz", [["Mountain Purple", "#5B2B82"], ["Sky Blue", "#6CAEDF"]]],
+  ["Washington Wizards", [["Navy", "#002B5C"], ["Red", "#E31837"]]],
+];
+
+// ---------- colour maths (CIEDE2000) ----------
+const hexToRgb = h => [1,3,5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgbToHex = c => "#" + c.map(v => v.toString(16).padStart(2, "0")).join("").toUpperCase();
+function rgbToLab([r, g, b]) {
+  const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const R = lin(r), G = lin(g), B = lin(b);
+  let x = (R*0.4124 + G*0.3576 + B*0.1805) / 0.95047;
+  let y = (R*0.2126 + G*0.7152 + B*0.0722) / 1.0;
+  let z = (R*0.0193 + G*0.1192 + B*0.9505) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16/116;
+  x = f(x); y = f(y); z = f(z);
+  return [116*y - 16, 500*(x - y), 200*(y - z)];
+}
+function deltaE2000(a, b) {
+  const [L1,a1,b1] = a, [L2,a2,b2] = b, rad = Math.PI/180, deg = 180/Math.PI;
+  const C1 = Math.hypot(a1,b1), C2 = Math.hypot(a2,b2), Cb = (C1+C2)/2;
+  const G = 0.5*(1 - Math.sqrt(Math.pow(Cb,7)/(Math.pow(Cb,7)+Math.pow(25,7))));
+  const a1p = (1+G)*a1, a2p = (1+G)*a2;
+  const C1p = Math.hypot(a1p,b1), C2p = Math.hypot(a2p,b2);
+  const hp = (x,y) => { if (x===0 && y===0) return 0; const h = Math.atan2(y,x)*deg; return h < 0 ? h+360 : h; };
+  const h1p = hp(a1p,b1), h2p = hp(a2p,b2);
+  const dLp = L2-L1, dCp = C2p-C1p;
+  let dhp = 0;
+  if (C1p*C2p !== 0) { dhp = h2p-h1p; if (dhp > 180) dhp -= 360; else if (dhp < -180) dhp += 360; }
+  const dHp = 2*Math.sqrt(C1p*C2p)*Math.sin(dhp/2*rad);
+  const Lbp = (L1+L2)/2, Cbp = (C1p+C2p)/2;
+  let hbp = h1p+h2p;
+  if (C1p*C2p !== 0) { if (Math.abs(h1p-h2p) > 180) hbp += (hbp < 360 ? 360 : -360); hbp /= 2; }
+  const T = 1 - 0.17*Math.cos((hbp-30)*rad) + 0.24*Math.cos(2*hbp*rad) + 0.32*Math.cos((3*hbp+6)*rad) - 0.20*Math.cos((4*hbp-63)*rad);
+  const dTheta = 30*Math.exp(-Math.pow((hbp-275)/25,2));
+  const Rc = 2*Math.sqrt(Math.pow(Cbp,7)/(Math.pow(Cbp,7)+Math.pow(25,7)));
+  const Sl = 1 + 0.015*Math.pow(Lbp-50,2)/Math.sqrt(20+Math.pow(Lbp-50,2));
+  const Sc = 1 + 0.045*Cbp, Sh = 1 + 0.015*Cbp*T;
+  const Rt = -Math.sin(2*dTheta*rad)*Rc;
+  return Math.sqrt(Math.pow(dLp/Sl,2) + Math.pow(dCp/Sc,2) + Math.pow(dHp/Sh,2) + Rt*(dCp/Sc)*(dHp/Sh));
+}
+// Score: perceptual colour difference mapped to 0–100%. ΔE ≈ 2 is barely visible (96%), ΔE 50+ scores 0.
+function scoreFor(guess, target) {
+  const dE = deltaE2000(rgbToLab(guess), rgbToLab(target));
+  return Math.max(0, 100 - dE * 2);
+}
+function verdict(p) {
+  if (p >= 97) return "Basically perfect 🎯";
+  if (p >= 90) return "Elite. Barely tell the difference";
+  if (p >= 80) return "Very close";
+  if (p >= 65) return "Right ballpark";
+  if (p >= 45) return "Some way off";
+  return "Airball 🏀";
+}
+
+// ---------- storage ----------
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem("nbaColourMatch")) || {}; } catch { return {}; } },
+  set(v) { try { localStorage.setItem("nbaColourMatch", JSON.stringify(v)); } catch {} }
+};
+
+// ---------- game state ----------
+const $ = id => document.getElementById(id);
+let deck = [], round = 0, totalRounds = 10, history = [], current = null, submitted = false;
+
+function buildDeck() {
+  const useSecondary = $("secondaryChk").checked;
+  const items = [];
+  TEAMS.forEach(([team, cols]) => (useSecondary ? cols : cols.slice(0,1)).forEach(([name, hex]) => items.push({ team, name, hex })));
+  for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
+  return items;
+}
+
+const channels = ["r","g","b"];
+function getGuess() { return channels.map(c => +$(c + "Range").value); }
+function paintSliders() {
+  const [r,g,b] = getGuess();
+  $("rRange").style.background = `linear-gradient(to right, rgb(0,${g},${b}), rgb(255,${g},${b}))`;
+  $("gRange").style.background = `linear-gradient(to right, rgb(${r},0,${b}), rgb(${r},255,${b}))`;
+  $("bRange").style.background = `linear-gradient(to right, rgb(${r},${g},0), rgb(${r},${g},255))`;
+  $("userSwatch").style.backgroundColor = `rgb(${r},${g},${b})`;
+  $("userTag").textContent = $("hexChk").checked || submitted ? rgbToHex([r,g,b]) : "You";
+}
+channels.forEach(c => {
+  $(c + "Range").addEventListener("input", e => { if (submitted) return; $(c + "Num").value = e.target.value; paintSliders(); });
+  $(c + "Num").addEventListener("input", e => {
+    if (submitted) return;
+    let v = Math.round(+e.target.value); if (isNaN(v)) return;
+    v = Math.min(255, Math.max(0, v)); $(c + "Range").value = v; paintSliders();
+  });
+  $(c + "Num").addEventListener("blur", e => { e.target.value = $(c + "Range").value; });
+});
+
+function show(id) { ["startScreen","gameScreen","endScreen"].forEach(s => $(s).classList.toggle("hidden", s !== id)); }
+
+function refreshHome() {
+  const s = store.get();
+  $("sGames").textContent = s.games || 0;
+  $("sBest").textContent = s.best != null ? s.best.toFixed(1) + "%" : "–";
+  $("sPerfect").textContent = s.perfect || 0;
+  $("roundPill").textContent = "Best: " + (s.best != null ? s.best.toFixed(1) + "%" : "–");
+}
+
+function startGame() {
+  totalRounds = +$("roundsSel").value;
+  deck = buildDeck(); round = 0; history = [];
+  show("gameScreen"); nextRound();
+}
+
+function nextRound() {
+  if (deck.length === 0) deck = buildDeck();
+  current = deck.pop(); round++; submitted = false;
+  $("roundLabel").textContent = totalRounds ? `Round ${round} of ${totalRounds}` : `Round ${round}`;
+  $("progressBar").style.width = totalRounds ? ((round - 1) / totalRounds * 100) + "%" : "0%";
+  $("teamName").textContent = current.team;
+  $("colourName").textContent = current.name;
+  channels.forEach(c => { $(c + "Range").value = 128; $(c + "Num").value = 128; $(c + "Range").disabled = false; $(c + "Num").disabled = false; });
+  $("targetSwatch").classList.add("hidden"); $("swatches").classList.remove("revealed");
+  $("resultBox").classList.add("hidden");
+  $("submitBtn").classList.remove("hidden"); $("nextBtn").classList.add("hidden");
+  $("roundPill").textContent = history.length ? `Avg ${avg().toFixed(1)}%` : "Best: " + (store.get().best != null ? store.get().best.toFixed(1) + "%" : "–");
+  paintSliders();
+}
+
+function avg() { return history.reduce((a, h) => a + h.score, 0) / history.length; }
+
+function submit() {
+  if (submitted) return;
+  submitted = true;
+  const guess = getGuess(), target = hexToRgb(current.hex), score = scoreFor(guess, target);
+  history.push({ ...current, guess, score });
+  channels.forEach(c => { $(c + "Range").disabled = true; $(c + "Num").disabled = true; });
+  $("targetSwatch").style.backgroundColor = current.hex;
+  $("targetTag").textContent = `${current.hex.toUpperCase()} · ${target.join(", ")}`;
+  $("targetSwatch").classList.remove("hidden"); $("swatches").classList.add("revealed");
+  $("scoreText").textContent = score.toFixed(1) + "%";
+  $("scoreText").style.color = score >= 80 ? "var(--g)" : score >= 55 ? "var(--accent)" : "var(--r)";
+  $("verdictText").textContent = verdict(score) + ` · you: ${guess.join(", ")}`;
+  $("resultBox").classList.remove("hidden");
+  $("submitBtn").classList.add("hidden"); $("nextBtn").classList.remove("hidden");
+  $("nextBtn").textContent = totalRounds && round >= totalRounds ? "See results" : "Next";
+  $("progressBar").style.width = totalRounds ? (round / totalRounds * 100) + "%" : "0%";
+  $("roundPill").textContent = `Avg ${avg().toFixed(1)}%`;
+  paintSliders();
+}
+
+function endGame() {
+  if (!submitted && history.length === 0) { show("startScreen"); refreshHome(); return; }
+  const a = avg();
+  const s = store.get();
+  s.games = (s.games || 0) + 1;
+  if (totalRounds === 0 || history.length >= Math.min(totalRounds, 5)) s.best = Math.max(s.best ?? 0, a);
+  s.perfect = (s.perfect || 0) + history.filter(h => h.score >= 95).length;
+  store.set(s);
+  $("finalScore").textContent = a.toFixed(1) + "%";
+  $("finalVerdict").textContent = `${history.length} round${history.length === 1 ? "" : "s"} · ${verdict(a)}`;
+  $("historyList").innerHTML = history.map(h => `
+    <li><span>${h.team}<br><span class="muted">${h.name}</span></span>
+      <span class="dot" style="background:rgb(${h.guess.join(",")})"></span>
+      <span class="dot" style="background:${h.hex}"></span>
+      <span class="pct">${h.score.toFixed(0)}%</span></li>`).join("");
+  show("endScreen");
+}
+
+$("startBtn").onclick = startGame;
+$("submitBtn").onclick = submit;
+$("nextBtn").onclick = () => (totalRounds && round >= totalRounds) ? endGame() : nextRound();
+$("quitBtn").onclick = endGame;
+$("againBtn").onclick = startGame;
+$("homeBtn").onclick = () => { show("startScreen"); refreshHome(); };
+$("hexChk").onchange = paintSliders;
+
+refreshHome();
+paintSliders();
+</script>
+</body>
+</html>
